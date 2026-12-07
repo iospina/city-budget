@@ -83,7 +83,7 @@ export function CityExplorerSwitcher({ product }: CityExplorerSwitcherProps) {
         aria-haspopup="dialog"
         aria-expanded={open}
         aria-label="Open City Explorer"
-        className="flex h-10 w-10 items-center justify-center rounded-full text-ink hover:bg-black/5 active:bg-black/10 transition-colors"
+        className="flex h-10 w-10 items-center justify-center rounded-full bg-white text-ink shadow-[0_2px_8px_rgba(0,0,0,0.2)] hover:bg-[#f1f1f2] active:bg-[#e6e6e7] focus-visible:outline-none focus-visible:shadow-[0_0_0_2px_#007aff,0_2px_8px_rgba(0,0,0,0.2)] transition-colors"
       >
         <Icon name="apps" size={24} />
       </button>
