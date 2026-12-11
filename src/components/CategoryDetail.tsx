@@ -127,7 +127,10 @@ export function CategoryDetail({ payload, categoryId, years }: CategoryDetailPro
             <div>
               <div className="flex items-center gap-1">
                 <h1 className="text-[20px] font-bold text-ink">{category.name}</h1>
-                <AgenciesPopover categoryId={category.id} />
+                <AgenciesPopover
+                  categoryId={category.id}
+                  breakdown={category.agencyBreakdown}
+                />
               </div>
               <div className="text-[13px] tabular-nums text-inkMuted">
                 {formatPercent(share)} of services
