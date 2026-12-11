@@ -38,7 +38,7 @@ export function CategoryRow({
       onClick={onSelect ? () => onSelect(category.id) : undefined}
       className={[
         "flex w-full items-center gap-3 rounded-card bg-white px-4 py-3 text-left ring-1 transition-colors",
-        highlighted ? "ring-2 ring-black/15 bg-black/[0.02]" : "ring-black/5 hover:bg-black/[0.015]",
+        highlighted ? "ring-2 ring-black/15 bg-black/[0.02]" : "ring-black/5",
       ].join(" ")}
     >
       {/* Category circle */}
