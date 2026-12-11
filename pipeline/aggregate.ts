@@ -3,8 +3,11 @@ import { computeMeasureAvailability } from "../src/lib/measureAvailability";
 import type { BudgetRecord, RevenueRecord } from "./parse";
 import {
   AGENCY_BY_CODE,
+  AGENCY_TAXONOMY,
+  AGENCY_RANGE_GROUPS,
   DEFUNCT_CODES,
   OBLIGATION_CODES,
+  rangeGroupCount,
 } from "../src/data/taxonomy";
 import {
   classifyExpenseCategory,
@@ -15,6 +18,7 @@ import {
 } from "../src/data/mappings";
 import { CATEGORY_TOKENS } from "../src/lib/tokens";
 import type {
+  AgencyBreakdownEntry,
   MeasureAmounts,
   ObligationLine,
   RevenueSource,
@@ -22,6 +26,22 @@ import type {
   ServiceCategoryId,
   SpendingTypeAmount,
 } from "../src/types";
+
+/**
+ * Reverse lookup for the range-group codes (Community Boards 341-352, …; Public
+ * Administrators 941-945). Built once from AGENCY_RANGE_GROUPS so a single code
+ * resolves to its group label + category. These codes are not in AGENCY_BY_CODE,
+ * so without this they were silently dropped and contributed $0.
+ */
+const RANGE_CODE_INFO: Record<number, { label: string; category: ServiceCategoryId }> = (() => {
+  const map: Record<number, { label: string; category: ServiceCategoryId }> = {};
+  for (const g of AGENCY_RANGE_GROUPS) {
+    for (const [start, end] of g.ranges) {
+      for (let c = start; c <= end; c++) map[c] = { label: g.label, category: g.category };
+    }
+  }
+  return map;
+})();
 
 /**
  * Pre-aggregation (Section 6 steps 3–7). Turns parsed Checkbook records into the
@@ -84,6 +104,11 @@ class Accumulator {
   catTotals = new Map<ServiceCategoryId, MeasureAmounts>();
   catTypes = new Map<ServiceCategoryId, Map<SpendingType, MeasureAmounts>>();
   obligations = new Map<ObligationGroup, MeasureAmounts>();
+  // category id -> (agency code -> category-contributing adopted). Ordering basis
+  // for the "Agencies in this category" popover.
+  catAgencyAdopted = new Map<ServiceCategoryId, Map<number, number>>();
+  // category id -> (group label -> combined category-contributing adopted).
+  catGroupAdopted = new Map<ServiceCategoryId, Map<string, number>>();
 
   private ensureCat(id: ServiceCategoryId) {
     if (!this.catTotals.has(id)) this.catTotals.set(id, { ...ZERO });
@@ -96,6 +121,18 @@ class Accumulator {
     const types = this.catTypes.get(id)!;
     if (!types.has(type)) types.set(type, { ...ZERO });
     addInto(types.get(type)!, rec);
+  }
+
+  addAgencyAdopted(id: ServiceCategoryId, code: number, adopted: number) {
+    if (!this.catAgencyAdopted.has(id)) this.catAgencyAdopted.set(id, new Map());
+    const m = this.catAgencyAdopted.get(id)!;
+    m.set(code, (m.get(code) ?? 0) + adopted);
+  }
+
+  addGroupAdopted(id: ServiceCategoryId, label: string, adopted: number) {
+    if (!this.catGroupAdopted.has(id)) this.catGroupAdopted.set(id, new Map());
+    const m = this.catGroupAdopted.get(id)!;
+    m.set(label, (m.get(label) ?? 0) + adopted);
   }
 
   addToObligation(group: ObligationGroup, rec: BudgetRecord) {
@@ -128,17 +165,60 @@ export function addAgencyRecords(
   }
 
   const entry = AGENCY_BY_CODE[code];
-  if (!entry) return; // unknown code — skip (or log for taxonomy gap)
+  const rangeInfo = RANGE_CODE_INFO[code];
+  if (!entry && !rangeInfo) return; // unknown code — skip (or log for taxonomy gap)
 
   for (const rec of records) {
     const type = classifyExpenseCategory(rec.expense_category);
     if (type === ROUTE_TO_OBLIGATIONS) {
       // Obligation-flagged line sitting inside an operating agency: route OUT.
       acc.addToObligation(routeObligationByName(rec.expense_category), rec);
-    } else {
+      continue;
+    }
+    if (entry) {
       acc.addToCategory(entry.category, type, rec);
+      acc.addAgencyAdopted(entry.category, code, rec.adopted);
+    } else {
+      // Range-group code (Community Boards, Public Administrators): sum into its
+      // category total AND into the group's combined adopted (one popover line).
+      acc.addToCategory(rangeInfo.category, type, rec);
+      acc.addGroupAdopted(rangeInfo.category, rangeInfo.label, rec.adopted);
     }
   }
+}
+
+/**
+ * Build the ordered agency list for one category: every non-defunct taxonomy
+ * agency in it, plus each range group as a single line, ranked by this year's
+ * category-contributing adopted (largest first), name as tiebreaker, $0 last.
+ */
+function buildAgencyBreakdown(
+  acc: Accumulator,
+  categoryId: ServiceCategoryId
+): AgencyBreakdownEntry[] {
+  const agencyAdopted = acc.catAgencyAdopted.get(categoryId) ?? new Map<number, number>();
+  const groupAdopted = acc.catGroupAdopted.get(categoryId) ?? new Map<string, number>();
+
+  const agencyEntries: AgencyBreakdownEntry[] = AGENCY_TAXONOMY.filter(
+    (a) => a.category === categoryId && !DEFUNCT_CODES.has(a.code)
+  ).map((a) => ({
+    kind: "agency" as const,
+    label: a.name,
+    adopted: agencyAdopted.get(a.code) ?? 0,
+  }));
+
+  const groupEntries: AgencyBreakdownEntry[] = AGENCY_RANGE_GROUPS.filter(
+    (g) => g.category === categoryId
+  ).map((g) => ({
+    kind: "group" as const,
+    label: g.label,
+    count: rangeGroupCount(g),
+    adopted: groupAdopted.get(g.label) ?? 0,
+  }));
+
+  return [...agencyEntries, ...groupEntries].sort(
+    (a, b) => b.adopted - a.adopted || a.label.localeCompare(b.label)
+  );
 }
 
 const SPENDING_TYPE_ORDER: SpendingType[] = [
@@ -202,6 +282,7 @@ export function finalizeSpending(
       shareOfServices: 0, // computed client-side per active measure
       yoyPercent,
       spendingTypes,
+      agencyBreakdown: buildAgencyBreakdown(acc, token.id),
     };
   });
 

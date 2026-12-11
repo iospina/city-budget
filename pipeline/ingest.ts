@@ -9,6 +9,7 @@ import {
 } from "./aggregate";
 import {
   AGENCY_TAXONOMY,
+  AGENCY_RANGE_GROUPS,
   DEFUNCT_CODES,
   OBLIGATION_CODES,
   padAgencyCode,
@@ -46,11 +47,22 @@ const REVENUE_COLUMNS = [
   "recognized",
 ];
 
-/** All agency codes to pull for spending: taxonomy (minus defunct) + obligation codes. */
+/**
+ * All agency codes to pull for spending: taxonomy (minus defunct) + obligation
+ * codes + every code in the range groups (Community Boards, Public
+ * Administrators). The range codes are not in AGENCY_TAXONOMY, so without them
+ * their spending never reached its category and the popover listed agencies that
+ * summed to $0.
+ */
 function spendingCodes(): number[] {
   const codes = new Set<number>();
   for (const a of AGENCY_TAXONOMY) if (!DEFUNCT_CODES.has(a.code)) codes.add(a.code);
   for (const c of Object.keys(OBLIGATION_CODES)) codes.add(Number(c));
+  for (const g of AGENCY_RANGE_GROUPS) {
+    for (const [start, end] of g.ranges) {
+      for (let c = start; c <= end; c++) codes.add(c);
+    }
+  }
   return [...codes];
 }
 

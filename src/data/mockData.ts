@@ -1,5 +1,6 @@
 import { currentFiscalYear, displayYears } from "../lib/fiscalYears";
 import type {
+  AgencyBreakdownEntry,
   FiscalYear,
   ObligationLine,
   RevenuePayload,
@@ -10,6 +11,12 @@ import type {
   SpendingTypeAmount,
 } from "../types";
 import { CATEGORY_TOKENS } from "../lib/tokens";
+import {
+  AGENCY_TAXONOMY,
+  AGENCY_RANGE_GROUPS,
+  DEFUNCT_CODES,
+  rangeGroupCount,
+} from "./taxonomy";
 import { calendarSpan } from "../lib/format";
 import {
   SPENDING_TYPE_LABELS,
@@ -164,6 +171,45 @@ function sumMeasures(items: { adopted: number; modified: number; committed: numb
   );
 }
 
+/**
+ * Mock agency ordering for a category: every non-defunct taxonomy agency plus
+ * each range group, given a stable pseudo-adopted so the order varies per year
+ * and some agencies land at $0 (exercising the "$0 last" rule). Mirrors the
+ * pipeline's buildAgencyBreakdown ordering: adopted desc, name tiebreak, $0 last.
+ * The popover shows order only, so the exact dollar values are placeholders.
+ */
+function mockAgencyBreakdown(
+  categoryId: ServiceCategoryId,
+  year: number,
+  categoryAdopted: number
+): AgencyBreakdownEntry[] {
+  const agencyEntries = AGENCY_TAXONOMY.filter(
+    (a) => a.category === categoryId && !DEFUNCT_CODES.has(a.code)
+  ).map((a) => {
+    // seededUnit in [-1,1]; negatives clamp to 0 so a few agencies read as $0.
+    const w = seededUnit(`${a.code}-${categoryId}-${year}-agencyadopt`);
+    return {
+      kind: "agency" as const,
+      label: a.name,
+      adopted: Math.max(0, Math.round(categoryAdopted * 0.2 * w)),
+    };
+  });
+
+  const groupEntries = AGENCY_RANGE_GROUPS.filter((g) => g.category === categoryId).map((g) => {
+    const w = seededUnit(`${g.label}-${year}-groupadopt`);
+    return {
+      kind: "group" as const,
+      label: g.label,
+      count: rangeGroupCount(g),
+      adopted: Math.max(0, Math.round(categoryAdopted * 0.05 * w)),
+    };
+  });
+
+  return [...agencyEntries, ...groupEntries].sort(
+    (a, b) => b.adopted - a.adopted || a.label.localeCompare(b.label)
+  );
+}
+
 /** Build the full aggregated spending payload for a given fiscal year. */
 export function buildSpendingPayload(year: number): SpendingPayload {
   const scale = YEAR_SCALE[year] ?? 1;
@@ -186,6 +232,7 @@ export function buildSpendingPayload(year: number): SpendingPayload {
       shareOfServices: 0, // filled below once the services total is known
       yoyPercent,
       spendingTypes: allocateTypes(token.id, measures),
+      agencyBreakdown: mockAgencyBreakdown(token.id, year, measures.adopted),
     };
   });
 

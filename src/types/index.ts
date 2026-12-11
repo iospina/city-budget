@@ -55,6 +55,24 @@ export interface SpendingTypeAmount extends MeasureAmounts {
   label: string; // resident-facing label
 }
 
+/**
+ * One line in a category's "Agencies in this category" list, pre-ordered by the
+ * pipeline. `adopted` is the agency's (or group's) category-contributing adopted
+ * total for THIS fiscal year — the figure the ordering is built on. It is carried
+ * so the client can order and push $0 agencies to the end; the popover itself
+ * shows order only, never the dollar figure.
+ */
+export interface AgencyBreakdownEntry {
+  /** "agency" = one agency. "group" = an aggregate line (e.g. Community Boards). */
+  kind: "agency" | "group";
+  /** Display label: the agency name, or the group label. */
+  label: string;
+  /** Member count for a group line (e.g. 59). Undefined for single agencies. */
+  count?: number;
+  /** Category-contributing adopted for this fiscal year (ordering basis). */
+  adopted: number;
+}
+
 export interface ServiceCategory extends MeasureAmounts {
   id: ServiceCategoryId;
   name: string;
@@ -66,6 +84,14 @@ export interface ServiceCategory extends MeasureAmounts {
   yoyPercent: number;
   /** The six resident-facing spending types; $0 types are omitted on the detail view. */
   spendingTypes: SpendingTypeAmount[];
+  /**
+   * The agencies (and aggregate group lines) that roll up into this category,
+   * pre-ordered by this year's category-contributing adopted (largest first,
+   * name as tiebreaker, $0 agencies last). Drives the "Agencies in this
+   * category" popover. Absent on payloads aggregated before this field existed;
+   * the client falls back to the taxonomy order.
+   */
+  agencyBreakdown?: AgencyBreakdownEntry[];
 }
 
 /** A Citywide Obligations line — not a service category (Section 13b). */

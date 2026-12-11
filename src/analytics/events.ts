@@ -25,6 +25,7 @@ export type AnalyticsEvent =
   | "category_row_selected"
   | "category_detail_viewed"
   | "spending_type_viewed"
+  | "category_agencies_opened"
   | "revenue_view_loaded"
   | "stacked_bar_slice_tapped"
   | "share_initiated"
@@ -166,6 +167,10 @@ export const track = {
       category: categoryName,
       type_count: typeCount,
     }),
+
+  // "Agencies in this category" popover opened on a category detail.
+  categoryAgenciesOpened: (categoryId: string) =>
+    capture("category_agencies_opened", { category_id: categoryId }),
 
   revenueViewLoaded: (fiscalYear: number) =>
     capture("revenue_view_loaded", { fiscal_year: fiscalYear }),
