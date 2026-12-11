@@ -125,10 +125,58 @@ export const AGENCY_TAXONOMY: AgencyEntry[] = [
   { code: 866, name: "Department of Consumer and Worker Protection", category: "other-services" },
   { code: 801, name: "Department of Small Business Services", category: "other-services" },
   { code: 126, name: "Department of Cultural Affairs", category: "other-services" },
-  // Community Boards (341–352, 381–392, 431–444, 471–488, 491–493) and
-  // Public Administrators (941–945) also map to other-services; ranges are
-  // expanded programmatically in the Day 2 pipeline rather than enumerated here.
+  // Community Boards and Public Administrators also map to other-services. They
+  // are expressed as code RANGES rather than one entry per body (see
+  // AGENCY_RANGE_GROUPS below) and are expanded programmatically in the Day 2
+  // pipeline rather than enumerated here.
 ];
+
+/**
+ * Agency groups that map to a service category but are expressed as code ranges
+ * instead of one entry per body. Each range is inclusive [start, end].
+ *
+ * These exist so the UI (and, in Day 2, the pipeline) can derive the group label
+ * and its member count from a single source rather than hand-copying a number.
+ * Counts are DERIVED from the ranges via rangeGroupCount(), never hardcoded.
+ *
+ * NOTE: the Day 2 pre-aggregation pipeline does not yet expand these ranges, so
+ * these bodies currently contribute $0 to their category's rollup. The taxonomy
+ * structure (what maps where) is authoritative regardless of that gap.
+ */
+export interface AgencyRangeGroup {
+  /** Resident-facing group label (sentence case, no trailing count). */
+  label: string;
+  category: ServiceCategoryId;
+  /** Inclusive [start, end] code ranges. */
+  ranges: ReadonlyArray<readonly [number, number]>;
+}
+
+export const AGENCY_RANGE_GROUPS: AgencyRangeGroup[] = [
+  {
+    label: "Community Boards",
+    category: "other-services",
+    // Manhattan 341–352, Bronx 381–392, Queens 431–444, Brooklyn 471–488,
+    // Staten Island 491–493.
+    ranges: [
+      [341, 352],
+      [381, 392],
+      [431, 444],
+      [471, 488],
+      [491, 493],
+    ],
+  },
+  {
+    label: "Public Administrators",
+    category: "other-services",
+    // One per borough, 941–945.
+    ranges: [[941, 945]],
+  },
+];
+
+/** Number of individual bodies a range group covers (inclusive ranges). */
+export function rangeGroupCount(group: AgencyRangeGroup): number {
+  return group.ranges.reduce((n, [start, end]) => n + (end - start + 1), 0);
+}
 
 /** Lookup: agency code -> taxonomy entry. */
 export const AGENCY_BY_CODE: Record<number, AgencyEntry> = Object.fromEntries(

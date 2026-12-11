@@ -7,6 +7,7 @@ import { CityExplorerSwitcher } from "./CityExplorerSwitcher";
 import { PartToWholeBar } from "./Bars";
 import { YoYBadge } from "./YoYBadge";
 import { SpendingTypeRow } from "./SpendingTypeRow";
+import { AgenciesPopover } from "./AgenciesPopover";
 import { SourceFootnote } from "./SourceFootnote";
 import { DashboardActions } from "./DashboardActions";
 import { ResearchInvite } from "./ResearchInvite";
@@ -124,7 +125,10 @@ export function CategoryDetail({ payload, categoryId, years }: CategoryDetailPro
               <Icon name={category.icon} size={26} color={iconInk} />
             </span>
             <div>
-              <h1 className="text-[20px] font-bold text-ink">{category.name}</h1>
+              <div className="flex items-center gap-1">
+                <h1 className="text-[20px] font-bold text-ink">{category.name}</h1>
+                <AgenciesPopover categoryId={category.id} />
+              </div>
               <div className="text-[13px] tabular-nums text-inkMuted">
                 {formatPercent(share)} of services
               </div>
