@@ -51,4 +51,17 @@ export function isAnalyticsEnabled(): boolean {
   return initialized;
 }
 
+/**
+ * This visitor's PostHog id, or null when analytics is off. Passed to the
+ * research form so its submission joins the visit (story 12).
+ */
+export function distinctId(): string | null {
+  if (!initialized) return null;
+  try {
+    return posthog.get_distinct_id() || null;
+  } catch {
+    return null;
+  }
+}
+
 export { posthog };

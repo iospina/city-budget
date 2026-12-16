@@ -2,12 +2,15 @@ import { useEffect, useState } from "react";
 import { Icon } from "./Icon";
 import { track } from "../analytics/events";
 import { isInternalDevice } from "../analytics/internalOptOut";
+import { distinctId } from "../analytics/posthog";
 
 /**
  * Research invite, shown inside a category detail (the activation moment),
  * never on the dashboard. At most once per visit, and never again on this
  * device after "Tell me" or "No thanks". Hidden on Ignacio's own devices.
- * "Tell me" opens Tally form aOedKv with ?src=citybudget&category=…
+ * "Tell me" opens Tally form aOedKv with ?src=citybudget&category=…&ph_id=…
+ * The form's webhook (City Permits /api/tally-research) records
+ * research_invite_submitted, joined to this visit through ph_id (story 12).
  */
 const FORM_URL = "https://tally.so/r/aOedKv";
 const DONE_KEY = "cb_research_invite_done";
@@ -49,10 +52,10 @@ export function ResearchInvite({ categoryName }: { categoryName: string }) {
 
   if (!visible) return null;
 
-  const href = `${FORM_URL}?${new URLSearchParams({
-    src: "citybudget",
-    category: categoryName,
-  }).toString()}`;
+  const params = new URLSearchParams({ src: "citybudget", category: categoryName });
+  const ph = distinctId();
+  if (ph) params.set("ph_id", ph);
+  const href = `${FORM_URL}?${params.toString()}`;
 
   const close = () => {
     markDone();
